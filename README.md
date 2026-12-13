@@ -1,151 +1,113 @@
-# 🎙️ SpeakFlow
+# SpeakFlow
 
 ![License](https://img.shields.io/badge/License-MIT-green.svg)
 ![Python](https://img.shields.io/badge/Python-3.8+-blue.svg)
+![Platform](https://img.shields.io/badge/Platform-Windows-lightgrey.svg)
 ![Transformers](https://img.shields.io/badge/HuggingFace-Transformers-yellow.svg)
 
-**SpeakFlow** is a powerful real-time speech transcription and translation tool that seamlessly captures system audio, transcribes it using OpenAI's Whisper large-v3-turbo model, and provides instant translations. Built for speed with CUDA acceleration and an intuitive interface.
+Live captions for whatever your PC is playing. SpeakFlow records system audio on Windows, transcribes it locally with Whisper large-v3-turbo, and can translate English speech into Spanish, French or German, all in a small desktop window.
 
----
+Everything runs on your machine. No API keys and no cloud calls after the models are downloaded.
 
-## 📹 Demo
+## Demo
 
-Check out the demo video below:
-# Transcription
-[![Watch the video](https://img.youtube.com/vi/-lypvEV-zt4/mqdefault.jpg)](https://youtu.be/-lypvEV-zt4)
+| Transcription | Translation |
+| --- | --- |
+| [![Transcription demo](https://img.youtube.com/vi/-lypvEV-zt4/mqdefault.jpg)](https://youtu.be/-lypvEV-zt4) | [![Translation demo](https://img.youtube.com/vi/ytvD_oIRmM4/mqdefault.jpg)](https://youtu.be/ytvD_oIRmM4) |
 
-# Translation
-[![Watch the video](https://img.youtube.com/vi/ytvD_oIRmM4/mqdefault.jpg)](https://youtu.be/ytvD_oIRmM4)
+## Features
 
----
+- **System audio capture** through WASAPI loopback, so it works with calls, videos and games without a virtual cable.
+- **Local transcription** with `openai/whisper-large-v3-turbo` through Hugging Face Transformers.
+- **Translation** from English to Spanish, French or German with Helsinki-NLP Opus-MT models. Text already in the target language is passed through as is.
+- **GPU acceleration** with CUDA and float16 when a GPU is available, with a CPU fallback.
+- **Cleaner output:** noise reduction, silent chunks skipped, repeated words removed, and a cache for repeated translations.
+- **Responsive UI:** recording, transcription and the Tkinter window run on separate threads.
 
-## ✨ Key Features
+## How it works
 
-- 🎯 **Zero-latency Capture**: Records system audio in real-time via loopback
-- 🌍 **Multilingual**: Translates to English, Spanish, French, and German
-- 🔊 **Smart Audio Processing**: Automatic noise reduction and speech enhancement
-- ⚡ **GPU Accelerated**: Optimized performance with CUDA support
-- 💫 **Sleek Interface**: Smooth typing animations and word counting
-- 🧠 **Intelligent Processing**: Removes duplicates and handles overlapping text
-
----
-
-## 🚀 Quick Start
-
-### 📌 Prerequisites
-Make sure you have **Python 3.8+** installed.
-
-```bash
-python --version
+```
+system audio (WASAPI loopback)
+   │  6-second chunks
+   ▼
+record thread ──► queue ──► transcription thread
+                              ├─ resample to 16 kHz mono, noise reduction
+                              ├─ Whisper large-v3-turbo (batches of up to 4 chunks)
+                              ├─ langdetect: already in the target language?
+                              └─ Opus-MT translation (cached)
+                                    ▼
+                              Tkinter window with live text and word count
 ```
 
-### 🔽 Step 1: Clone the Repository
-```bash
+## Requirements
+
+- Windows 10 or 11 (loopback capture uses `pyaudiowpatch`, which is Windows only)
+- Python 3.8 or newer, with Tkinter (included in the python.org installer)
+- An NVIDIA GPU with CUDA is recommended. It also runs on CPU, but much slower.
+
+## Quick start
+
+```powershell
 git clone https://github.com/Blancochuy/SpeakFlow.git
 cd SpeakFlow
-```
-
-### 📦 Step 2: Create a Virtual Environment (Recommended)
-```bash
 python -m venv venv
-source venv/bin/activate  # macOS/Linux
-venv\Scripts\activate     # Windows
-```
-
-### 🔧 Step 3: Install Dependencies
-```bash
+venv\Scripts\activate
 pip install -r requirements.txt
-```
-
-This will install:
-- `torch`, `torchaudio`, `transformers`
-- `pyaudiowpatch` (for loopback recording)
-- `noisereduce` (for noise reduction)
-- `tkinter` (for GUI)
-- `langdetect` (for automatic language detection)
-
-### ⚡ Step 4: Run the Application
-```bash
 python main.py
 ```
 
----
+The first run downloads the Whisper and translation models from Hugging Face, which takes a while.
+For GPU support, install the CUDA build of PyTorch from [pytorch.org](https://pytorch.org/get-started/locally/) before the other requirements.
 
-## 🎛️ Usage
-1. **Start the transcription**: Click the `Start` button to begin transcribing.
-2. **Select output language**: Choose **English, Spanish, French, or German** from the dropdown menu.
-3. **View live transcription**: The transcribed text will appear with a **typing animation** in real-time.
-4. **Stop the transcription**: Click the `Stop` button to end the session.
-5. **Clear text**: Click the `Clear` button to reset the transcription area.
+## Usage
 
----
+1. Play any audio on your PC.
+2. Pick the output language: English (transcription only), Spanish, French or German.
+3. Click **Start**. Text appears in the window as each chunk is processed.
+4. Click **Stop** to end the session, or **Clear** to reset the text.
 
-## 📁 Project Structure
+Logs are written to `app.log`.
+
+## Project structure
 
 ```
-SpeakFLow/
-│
-├── main.py               # Entry point (instantiates manager and GUI)
-├── transcription_manager.py  # Contains the TranscriptionManager class
-├── gui_app.py            # Contains the Application class
-├── audio_utils.py        # Contains helper functions (e.g., remove_repeated_words, remove_overlap)
-└── logging_config.py     # (optional) Handles logging configuration
+SpeakFlow/
+├── main.py                   # entry point: builds the manager and the window
+├── transcription_manager.py  # audio capture, Whisper, translation, threading
+├── gui_app.py                # Tkinter interface
+├── audio_utils.py            # text cleanup helpers
+└── logging_config.py         # console and file logging
 ```
 
----
+Chunk length and batch size are set in `main.py`:
 
-## ⚡ Optimizations
-🔹 **GPU Acceleration**: Uses **CUDA (torch.float16)** for faster transcription.  
-🔹 **Multi-threading**: Runs **audio recording, transcription, and UI updates in parallel**.  
-🔹 **Noise Reduction**: Filters out background noise for **clearer** transcriptions.  
-🔹 **Language Detection**: Uses `langdetect` to **automatically detect the language** of the audio.  
+```python
+TranscriptionManager(batch_size=4, record_seconds=6, overlap_seconds=1.5)
+```
 
----
+## Troubleshooting
 
-## 🛠️ Troubleshooting
+**"Audio device not found"**: check that your default output device supports loopback:
 
-### ❌ Issue: "No WASAPI loopback device found"
-- Ensure your **system audio device** supports loopback recording.
-- On **Windows**, run:
-  ```bash
-  python -c "import pyaudiowpatch; print(pyaudiowpatch.PyAudio().get_default_wasapi_loopback())"
-  ```
-- If it returns `None`, try changing your **default audio device**.
+```powershell
+python -c "import pyaudiowpatch; print(pyaudiowpatch.PyAudio().get_default_wasapi_loopback())"
+```
 
-### ❌ Issue: "CUDA not being used"
-- Check if PyTorch detects your **GPU**:
-  ```bash
-  python -c "import torch; print(torch.cuda.is_available())"
-  ```
-- If it returns `False`, ensure **CUDA & cuDNN** are installed correctly.
+If it fails, change the default playback device in Windows sound settings.
 
-### ❌ Issue: "Transcription is slow"
-- Reduce **batch size** in `config.py`:
-  ```python
-  BATCH_SIZE = 2  # Lower batch size for faster response
-  ```
-- Try **disabling translation** by setting the language to `English`.
+**Slow transcription**: check that PyTorch sees your GPU with `python -c "import torch; print(torch.cuda.is_available())"`. If it prints `False`, reinstall PyTorch with CUDA support.
 
----
+## Roadmap
 
-## 📜 License
-This project is licensed under the **MIT License**. See [LICENSE](LICENSE) for details.
+- Microphone input
+- Translation from languages other than English
 
----
+## Credits
 
-## 💡 Future Improvements
-✅ Add **real-time microphone support**.  
-✅ Optimize UI responsiveness for **faster text updates**.  
+- [OpenAI Whisper](https://huggingface.co/openai/whisper-large-v3-turbo) for transcription
+- [Helsinki-NLP Opus-MT](https://huggingface.co/Helsinki-NLP) for translation
+- [PyAudioWPatch](https://github.com/s0d3s/PyAudioWPatch) for WASAPI loopback
 
----
+## License
 
-## 🌟 Credits
-- Built with **Python, PyTorch, Hugging Face Transformers, and Tkinter**.
-- Uses **OpenAI's Whisper model** for high-accuracy transcription.
-- Thanks to **Helsinki-NLP** for their open-source translation models.
-
----
-
-### 🚀 **Start transcribing in real-time today!**
-```bash
-python main.py
+[MIT](LICENSE) © 2025 Jesus Blanco Castillo
